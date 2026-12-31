@@ -1,0 +1,29 @@
+{
+  "name": "second-key",
+  "version": "1.0.0",
+  "description": "A shared virtual card that stays frozen until someone else turns a second key.",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "engines": { "node": ">=22.18" },
+  "scripts": {
+    "start": "node --disable-warning=ExperimentalWarning src/server.ts",
+    "dev": "node --disable-warning=ExperimentalWarning --env-file-if-exists=.env --watch src/server.ts",
+    "test": "node --disable-warning=ExperimentalWarning --test \"test/*.test.ts\"",
+    "types": "tsc",
+    "check": "npm run types && npm test",
+    "preflight": "node --disable-warning=ExperimentalWarning --env-file-if-exists=.env scripts/preflight.ts",
+    "sealkey": "node scripts/sealkey.ts"
+  },
+  "dependencies": {
+    "@hono/node-server": "^2.2.0",
+    "hono": "^5.0.6",
+    "qrcode-generator": "^2.0.4"
+  },
+  "devDependencies": {
+    "@solana/kit": "^8.7.0",
+    "@types/node": "^22.0.0",
+    "jsdom": "^31.3.0",
+    "typescript": "^7.1.2"
+  }
+}

@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Try both sides | Second Key</title>
+<meta name="description" content="Two phones, one card. Turn both keys yourself, with test money.">
+<meta property="og:title" content="Try both sides | Second Key">
+<meta property="og:description" content="Two phones, one card. Turn both keys yourself, with test money.">
+<meta property="og:image" content="{{url}}/share.png">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#17203a">
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
+<link rel="preload" href="/fonts/dela.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/style.css">
+</head>
+<body data-mode="{{mode}}" class="try">
+<p class="strip only-copy">This site isn’t connected to Vibed yet. A built-in copy of its sandbox answers, with pretend money.</p>
+<p class="strip only-sandbox">Everything here uses test money from Vibed’s sandbox. These cards don’t work in real shops.</p>
+<header class="bar"><a class="logo" href="/"><svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="16"/><path d="M16 7a5 5 0 0 1 2.600 9.300L20.500 25h-9l1.900-8.700A5 5 0 0 1 16 7z"/></svg>Second Key</a><nav><a href="/#start">Open a group</a></nav></header>
+<main>
+<section id="intro" class="intro">
+<h1>Two phones, one card</h1>
+<p class="lead">You play Ada and Bola. It’s a working group with two working keys, and only the money is pretend.</p>
+<button id="go" class="big" type="button">Set it up</button>
+<p id="say" class="say" role="status"></p>
+</section>
+<ol id="steps" class="steps" hidden>
+<li data-n="1"><a href="#shop">Pay at the shop. The locked card says no.</a></li>
+<li data-n="2"><a href="#ada">On Ada’s phone, ask to buy something.</a></li>
+<li data-n="3"><a href="#bola">On Bola’s phone, hold to turn the second key.</a></li>
+<li data-n="4"><a href="#shop">Pay again. It works once, then locks.</a></li>
+<li data-n="5"><a href="/#start">Now do it with friends. Open a group.</a></li>
+</ol>
+<div id="stage" class="stage"></div>
+</main>
+<noscript><p class="wait">Second Key makes your key in your browser, so it needs JavaScript.</p></noscript>
+<footer><p>Second Key is an independent project built on <a href="https://vibed.cards/developers/docs">Vibed’s white-label Cards API</a>. It isn’t run by Vibed.</p><p><a href="{{repo}}" {{repoHidden}}>Source code, MIT licence</a></p></footer>
+<script type="module" src="/js/try.js"></script>
+</body>
+</html>

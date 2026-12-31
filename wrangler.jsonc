@@ -1,0 +1,6 @@
+{
+  "name": "secondkey",
+  "pages_build_output_dir": "dist",
+  "compatibility_date": "2026-12-01",
+  "durable_objects": { "bindings": [{ "name": "KEEPER", "class_name": "SecondKey", "script_name": "second-key-keeper" }] }
+}
