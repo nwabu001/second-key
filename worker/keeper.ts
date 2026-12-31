@@ -56,15 +56,29 @@ export class SecondKey extends DurableObject<Env> {
       ipHeader: 'x-visitor', mayOpen: () => this.#budget.fine(),
     }).fetch;
     this.#keeper.resume();
+    ctx.storage.sql.exec('CREATE TABLE IF NOT EXISTS wakes (at INTEGER NOT NULL, what TEXT NOT NULL)');
+    this.#note('started');
+  }
+
+  /** A short diary of when and why we woke, to prove locks don't depend on visitors. See /healthz?wakes */
+  #note(what: string) {
+    const now = Date.now();
+    this.#budget.writes(2);
+    this.ctx.storage.sql.exec('INSERT INTO wakes VALUES (?, ?)', now, what.slice(0, 200));
+    this.ctx.storage.sql.exec('DELETE FROM wakes WHERE at < ?', now - 20 * 60_000);
   }
 
   /** One alarm at a time: keep the earliest. Storage writes go out before any call to Vibed does. */
   #book(at: number) {
     const when = Math.max(at, Date.now() + 200);
-    if (when >= this.#booked - 50) return;
+    // An alarm that should have come by now is not coming, so it doesn't count.
+    if (when >= this.#booked - 50 && this.#booked > Date.now() - 2000) return;
     this.#booked = when;
     this.#budget.writes(1);
-    void this.ctx.storage.setAlarm(when);
+    this.ctx.waitUntil(this.ctx.storage.setAlarm(when).catch((error: unknown) => {
+      this.#booked = Infinity;
+      this.#note(`booking failed: ${error}`);
+    }));
     if (Date.now() - this.#watched < 30_000) return;
     this.#watched = Date.now();
     this.ctx.waitUntil(this.env.WATCHDOG.get(this.env.WATCHDOG.idFromName('main')).watch().catch((error: unknown) => {
@@ -73,22 +87,37 @@ export class SecondKey extends DurableObject<Env> {
     }));
   }
 
-  override alarm() {
+  override async alarm() {
+    this.#note('alarm');
     this.#booked = Infinity;
     this.#budget.request();
     this.#keeper.sweep();
+    await this.#settle();
   }
 
-  /** The watchdog's round. True while there's still something to come back for. */
-  check(): boolean {
-    this.#budget.request();
+  /** The watchdog's round: go by what's saved, not by what we remember. True while there's something to come back for. */
+  async check(): Promise<boolean> {
+    this.#note('watchdog');
     this.#booked = Infinity;
+    this.#budget.request();
+    const left = this.#keeper.audit();
     this.#keeper.sweep();
-    return this.#keeper.busy;
+    await this.#settle();
+    return left;
   }
 
-  override fetch(request: Request) {
+  /** Stay awake while calls are out, but not so long that the next alarm is held up. */
+  #settle() {
+    return Promise.race([this.#keeper.idle(), new Promise((r) => setTimeout(r, 8000))]);
+  }
+
+  override async fetch(request: Request) {
     this.#budget.request();
+    const url = new URL(request.url);
+    if (url.pathname === '/healthz' && url.searchParams.has('wakes')) {
+      const alarm = await this.ctx.storage.getAlarm();
+      return Response.json({ now: Date.now(), alarm, wakes: this.ctx.storage.sql.exec('SELECT at, what FROM wakes ORDER BY at').toArray() });
+    }
     this.#keeper.sweep();
     return this.#fetch(request);
   }

@@ -83,6 +83,7 @@ sequenceDiagram
 ## What the real sandbox taught us
 
 - **It keeps an account's test data in one piece, so calls that overlap undo each other.** Six payments made together: two were kept. All calls now go through one queue (`src/vibed/lane.ts`), with locks at the front.
+- **Locks are proven on the live site, not only in tests.** A card was left on for ten minutes with no page open, and the server was replaced halfway through. Time ran out at 600.0 s and Vibed confirmed the lock at 602.2 s. `qa/restart.sh` repeats it.
 - **A crash halfway through switching a card on used to give the buyer a fresh ten minutes.** Our own kill test found it. Now the card is locked first, and the yes still counts.
 
 ## Limits you should know
@@ -98,7 +99,7 @@ Needs Node 22.18 or newer. There is no build step.
 
 ```sh
 npm ci
-npm run check   # types and 70 tests
+npm run check   # types and 71 tests
 npm run dev     # http://localhost:8080, on the built-in copy of the sandbox
 ```
 

@@ -21,6 +21,8 @@ const GUARD = 10_000;
 const AT_ONCE = 6;
 // A switch-on that was cut off and is older than this may have worked long ago.
 const STALE = 20_000;
+// A round of calls that takes longer than this has hung. Let the next one start.
+const HUNG = 45_000;
 
 /**
  * Keeps each card in the state its group agreed on.
@@ -69,9 +71,31 @@ export class Keeper {
     for (const g of this.#store.all()) if (unfinished(g, this.#clock())) this.#due.set(g.id, 0);
   }
 
+  /**
+   * Compare what's saved with what we mean to do, and put right anything that
+   * was forgotten or is late. True while there's something to come back for.
+   */
+  audit(): boolean {
+    const now = this.#clock();
+    let left = false;
+    for (const g of this.#store.all()) {
+      if (!unfinished(g, now)) continue;
+      left = true;
+      const on = current(g, now);
+      const late = !!on?.window && on.window.until <= now;
+      if (!this.#queues.has(g.id) && (late || !this.#due.has(g.id))) this.#due.set(g.id, 0);
+    }
+    return left;
+  }
+
+  /** Resolves when everything under way is done. */
+  async idle() {
+    await Promise.allSettled(this.#queues.values());
+  }
+
   async stop() {
     if (this.#timer) clearInterval(this.#timer);
-    await Promise.allSettled(this.#queues.values());
+    await this.idle();
   }
 
   /** Start on every group that's due, cards that may be on first. */
@@ -88,11 +112,6 @@ export class Keeper {
       void this.tend(id);
     }
     this.#arm();
-  }
-
-  /** True while something is under way or due, now or later. */
-  get busy() {
-    return this.#queues.size > 0 || this.#due.size > 0;
   }
 
   /**
@@ -118,7 +137,7 @@ export class Keeper {
   tend(id: string, look = false): Promise<void> {
     if (look) this.#look.add(id);
     const before = this.#queues.get(id) ?? Promise.resolve();
-    const mine = before.then(() => forGroup(id, () => this.#tend(id))).catch((error: unknown) => {
+    const mine = before.then(() => inTime(forGroup(id, () => this.#tend(id)))).catch((error: unknown) => {
       console.error('keeper', id, error instanceof Error ? error.message : error);
       this.#soon(id, this.#every.retry);
     });
@@ -274,6 +293,15 @@ export class Keeper {
     if (Number.isFinite(lapse)) this.#soon(id, Math.max(0, lapse - now));
   }
 }
+
+/** Gives up waiting for work that has hung, so what's behind it isn't stuck for good. */
+const inTime = (work: Promise<void>): Promise<void> => {
+  let timer: ReturnType<typeof setTimeout>;
+  const late = new Promise<never>((_, no) => {
+    timer = setTimeout(() => no(new Error('a round of calls hung')), HUNG);
+  });
+  return Promise.race([work, late]).finally(() => clearTimeout(timer));
+};
 
 /** Something here still needs doing without anyone asking. */
 const unfinished = (g: Group, now: number) =>
