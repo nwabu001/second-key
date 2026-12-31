@@ -372,9 +372,9 @@ export function makeApp({ config, store, vibed, keeper, clock = Date.now, holdMs
     });
   });
 
-  let totals = { at: 0, value: store.totals() };
+  let totals = { at: 0, value: store.totals(config.countFrom) };
   app.get('/api/stats', (c) => {
-    if (clock() - totals.at > 60_000) totals = { at: clock(), value: store.totals() };
+    if (clock() - totals.at > 60_000) totals = { at: clock(), value: store.totals(config.countFrom) };
     return c.json({ ...totals.value, mode: config.mode });
   });
 

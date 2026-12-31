@@ -10,6 +10,6 @@
   "durable_objects": { "bindings": [{ "name": "KEEPER", "class_name": "SecondKey" }, { "name": "WATCHDOG", "class_name": "Watchdog" }] },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["SecondKey"] }, { "tag": "v2", "new_sqlite_classes": ["Watchdog"] }],
   // The Vibed key and the webhook secret are set with `wrangler secret put`, never here.
-  "vars": { "PUBLIC_URL": "https://secondkey.pages.dev", "REPO_URL": "https://github.com/nwabu001/second-key" },
+  "vars": { "PUBLIC_URL": "https://secondkey.pages.dev", "REPO_URL": "https://github.com/nwabu001/second-key", "COUNT_FROM": "2026-12-31T19:11:00Z" },
   "observability": { "enabled": true }
 }

@@ -180,12 +180,12 @@ export class Store {
     return this.#db.all('SELECT n, hash, tx, cluster, at FROM seals WHERE group_id = ? ORDER BY n', id) as unknown as Seal[];
   }
 
-  /** Counts for the front page. Practice groups and groups of one don't count. */
-  totals() {
+  /** Counts for the front page. Practice groups, groups of one and our own tests before the launch don't count. */
+  totals(from = 0) {
     const out = { groups: 0, people: 0, keysTurned: 0, bought: 0, stopped: 0 };
     for (const row of this.#db.all('SELECT doc FROM groups') as { doc: string }[]) {
       const g = JSON.parse(row.doc) as Group;
-      if (g.practice || g.members.length < 2) continue;
+      if (g.practice || g.members.length < 2 || g.madeAt < from) continue;
       out.groups++;
       out.people += g.members.length;
       out.keysTurned += g.turned;

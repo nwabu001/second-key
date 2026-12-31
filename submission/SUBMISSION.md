@@ -14,15 +14,15 @@ SOLANA: every member's key is a Solana key made in their browser. Every yes is a
 
 Test money only. Built with AI help.
 
-**Launch post (X)**
+**Launch post (X), with the video**
 
 > A group card that one person can't use alone.
 >
 > Second Key is a shared virtual card. It stays frozen until someone else turns a second key. Then it's on for 10 minutes, for one purchase.
 >
-> Play both sides in a minute, test money only: https://secondkey.pages.dev/try
+> Try both sides, test money only: https://secondkey.pages.dev/try
 >
-> Built on @vibedcards and Solana.
+> Built on @vibedcards and Solana
 
 **Message to friends**
 

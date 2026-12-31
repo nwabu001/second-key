@@ -76,3 +76,13 @@ test('practice groups show their Vibed calls, with ids cut short', async () => {
   const cardId = w.store.read(g.id)!.group.card!.id;
   assert.ok(!JSON.stringify(calls).includes(cardId));
 });
+
+test('our own groups from before the launch are left out of the counts', async () => {
+  const w = await world({ env: { COUNT_FROM: '2026-12-28T10:00:00Z' } });
+  await w.ready();
+  await w.later(2 * 3600_000);
+  assert.equal((await w.call(null, 'GET', '/api/stats')).body.groups, 0);
+  await w.ready();
+  await w.later(61_000);
+  assert.equal((await w.call(null, 'GET', '/api/stats')).body.groups, 1);
+});

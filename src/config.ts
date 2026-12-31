@@ -14,6 +14,7 @@ export interface Config {
   webhookSecret: string;
   windowMs: number;
   maxPayCents: number;
+  countFrom: number;
   repoUrl: string;
   seal: { secret: string; rpc: string; cluster: string } | null;
 }
@@ -45,6 +46,7 @@ export function readConfig(env: Record<string, string | undefined>): Config {
     vibedBase: (env.VIBED_API_BASE ?? 'https://vibed.cards/api/v1').replace(/\/+$/, ''),
     webhookSecret: env.VIBED_WEBHOOK_SECRET ?? '',
     windowMs: minutes * 60_000,
+    countFrom: Date.parse(env.COUNT_FROM ?? '') || 0,
     maxPayCents: Math.round(Number(env.MAX_PAY_USD ?? 500) * 100),
     repoUrl: env.REPO_URL ?? '',
     seal: env.SEAL_SECRET
