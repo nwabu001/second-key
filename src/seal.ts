@@ -43,6 +43,16 @@ export function memoTransaction(key: SealKey, blockhash: string, memo: string): 
   return Uint8Array.from([1, ...key.sign(message), ...message]);
 }
 
+/**
+ * A seal ready to send, and the id it will have. The same line and blockhash
+ * always give the same id, so when a browser says it delivered one, we can tell
+ * it's ours without having kept anything.
+ */
+export function signSeal(key: SealKey, blockhash: string, n: number, hash: string): { wire: string; tx: string } {
+  const wire = memoTransaction(key, blockhash, sealText(n, hash));
+  return { wire: Buffer.from(wire).toString('base64'), tx: toBase58(wire.subarray(1, 65)) };
+}
+
 type Rpc = (method: string, params: unknown[]) => Promise<any>;
 
 export function rpcTo(url: string): Rpc {
@@ -72,7 +82,7 @@ export class Sealer {
     this.#key = options.key;
     this.#rpc = options.rpc;
     this.cluster = options.cluster;
-    this.#pauseMs = options.pauseMs ?? 1500;
+    this.#pauseMs = options.pauseMs ?? 4000;
   }
 
   want(groupId: string) {
@@ -102,7 +112,7 @@ export class Sealer {
     const { value } = await this.#rpc('getLatestBlockhash', [{ commitment: 'confirmed' }]);
     const wire = memoTransaction(this.#key, value.blockhash, sealText(last.n, last.hash));
     const tx = await this.#rpc('sendTransaction', [Buffer.from(wire).toString('base64'), { encoding: 'base64' }]);
-    for (let i = 0; i < 20; i++) {
+    for (let i = 0; i < 10; i++) {
       await new Promise((r) => setTimeout(r, this.#pauseMs));
       const status = (await this.#rpc('getSignatureStatuses', [[tx]])).value[0];
       if (status?.err) throw new Error('the memo was refused');

@@ -9,7 +9,7 @@ export function doorView(g: Group) {
   return { id: g.id, name: g.name, keys: g.keys, openedBy: g.members[0]?.name ?? '', people: g.members.length };
 }
 
-export function groupView(g: Group, me: string, extra: { book: Line[]; seals: Seal[]; trouble: string | null; now: number }) {
+export function groupView(g: Group, me: string, extra: { book: Line[]; seals: Seal[]; trouble: string | null; toSeal: { n: number; rpc: string } | null; now: number }) {
   const now = extra.now;
   const mine = g.members.find((m) => m.key === me);
   const show = (r: Request) => {
@@ -38,6 +38,7 @@ export function groupView(g: Group, me: string, extra: { book: Line[]; seals: Se
       .map((p) => ({ ...p, mine: p.by === me, by: p.byName, byName: undefined })),
     book: extra.book.map((l) => ({ n: l.n, at: l.at, kind: l.kind, data: JSON.parse(l.data), signed: l.sig !== null })),
     sealed: extra.seals.at(-1) ?? null,
+    toSeal: extra.toSeal,
     stopped: g.stopped,
     trouble: extra.trouble,
     now,

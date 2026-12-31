@@ -10,7 +10,7 @@ TRY IT (1 minute, no login, no wallet): open https://secondkey.pages.dev/try and
 
 VIBED: freeze and unfreeze are the product. Payments, cards, top-ups, card details, codes and transactions are live calls to Vibed's sandbox, listed on the page as you play. It says "Locked" only when Vibed confirms it.
 
-SOLANA: every member's key is a Solana key made in their browser. Every yes is a signed Solana message in a chained book that anyone in the group can check.
+SOLANA: every member's key is a Solana key made in their browser. Every yes is a signed Solana message. Each time the card locks, the group's book is sealed on Solana devnet, so any member can check nobody rewrote it.
 
 Test money only. Built with AI help.
 

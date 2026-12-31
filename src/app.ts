@@ -10,6 +10,7 @@ import {
 import type { Keeper } from './keeper.ts';
 import { isKey, sameSecret, signedBy } from './keys.ts';
 import { Limit } from './limits.ts';
+import { readSealKey, signSeal } from './seal.ts';
 import type { Store } from './store.ts';
 import { callsOf, forGroup } from './trace.ts';
 import { VibedError, type Vibed } from './vibed/client.ts';
@@ -49,6 +50,7 @@ export function makeApp({ config, store, vibed, keeper, clock = Date.now, holdMs
     joins: new Limit(30, HOUR),
     payments: new Limit(40, 24 * HOUR),
     shops: new Limit(60, HOUR),
+    seals: new Limit(60, HOUR),
   };
 
   // ---- small helpers ----
@@ -117,6 +119,13 @@ export function makeApp({ config, store, vibed, keeper, clock = Date.now, holdMs
     return c.json({ error: { code: 'broken', message: 'Something broke on our side. Try again.' } }, 500);
   });
 
+  // With SEAL_BY=visitor we only sign seals, and a member's browser delivers them.
+  const sealKey = config.seal?.byVisitor ? readSealKey(config.seal.secret) : null;
+  const unsealed = (id: string) => {
+    const line = sealKey && store.lockedLine(id);
+    return line && line.n > (store.seals(id).at(-1)?.n ?? 0) ? line : null;
+  };
+
   const connect = config.seal ? ` ${new URL(config.seal.rpc).origin}` : '';
   app.use(async (c, next) => {
     await next();
@@ -183,7 +192,8 @@ export function makeApp({ config, store, vibed, keeper, clock = Date.now, holdMs
       const mine = g.requests.filter((r) => r.kind === 'let_in' && r.by === key).at(-1);
       return c.json({ rev, door: doorView(g), waiting: mine && mine.result !== 'let_in' ? { state: mine.state, result: mine.result ?? null } : { state: 'done', result: 'removed' } });
     }
-    const view = groupView(g, key, { book: store.book(id, 40), seals: store.seals(id), trouble: keeper.trouble.get(id)?.code ?? null, now: clock() });
+    const toSeal = unsealed(id);
+    const view = groupView(g, key, { book: store.book(id, 40), seals: store.seals(id), trouble: keeper.trouble.get(id)?.code ?? null, toSeal: toSeal && { n: toSeal.n, rpc: config.seal!.rpc }, now: clock() });
     return c.json({ rev, ...view, mode: config.mode, windowMinutes: config.windowMs / 60_000, calls: g.practice ? callsOf(id) : [] });
   });
 
@@ -370,6 +380,33 @@ export function makeApp({ config, store, vibed, keeper, clock = Date.now, holdMs
       group: { id, name: g.name }, members: g.members.map((m) => ({ key: m.key, name: m.name })),
       lines: store.book(id), seals: store.seals(id), rpc: config.seal?.rpc ?? null,
     });
+  });
+
+  const sealFor = async (c: Context) => {
+    const { id } = insider(c);
+    const b = await body(c);
+    const line = unsealed(id);
+    // Another member's browser was quicker, or the card has locked again since.
+    if (!sealKey || !line || line.n !== b.n) return null;
+    if (typeof b.blockhash !== 'string' || !isKey(b.blockhash)) throw new Refusal('That isn’t a blockhash.', 'bad_blockhash', 400);
+    return { id, b, line, seal: signSeal(sealKey, b.blockhash, line.n, line.hash) };
+  };
+
+  app.post('/api/groups/:id/seal', async (c) => {
+    const todo = await sealFor(c);
+    if (!todo) return c.json({ done: true });
+    hurry(limits.seals.allow(todo.id, clock()));
+    return c.json(todo.seal);
+  });
+
+  /** A browser says it's delivered. Only our own signature is written down, and "Check the book" asks Solana itself. */
+  app.post('/api/groups/:id/sealed', async (c) => {
+    const todo = await sealFor(c);
+    if (!todo) return c.json({ done: true });
+    const { id, b, line, seal } = todo;
+    if (b.tx !== seal.tx) throw new Refusal('That isn’t our seal.', 'not_ours', 403);
+    store.addSeal(id, { ...line, tx: seal.tx, cluster: config.seal!.cluster, at: clock() });
+    return c.json({ ok: true });
   });
 
   let totals = { at: 0, value: store.totals(config.countFrom) };

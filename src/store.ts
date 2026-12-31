@@ -176,6 +176,12 @@ export class Store {
     this.poke(id);
   }
 
+  /** The line a seal belongs on: the newest time the card locked. */
+  lockedLine(id: string): { n: number; hash: string } | null {
+    const row = this.#db.all("SELECT n, hash FROM book WHERE group_id = ? AND kind = 'locked' ORDER BY n DESC LIMIT 1", id)[0];
+    return row ? { n: Number(row.n), hash: String(row.hash) } : null;
+  }
+
   seals(id: string): Seal[] {
     return this.#db.all('SELECT n, hash, tx, cluster, at FROM seals WHERE group_id = ? ORDER BY n', id) as unknown as Seal[];
   }

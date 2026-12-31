@@ -76,6 +76,11 @@ if (process.argv[3] !== 'wait') {
   const r = await call(ada, `${at}/shop`, { where: 'fonts.com', cents: 1200 });
   v = await see();
   say(`paid: approved ${r.approved}, card ${v.card.lock}`);
+  for (let i = 0; !v.sealed && i < 30; i++) {
+    await wait(1000);
+    v = await see();
+  }
+  say(v.sealed ? `sealed on ${v.sealed.cluster}: line ${v.sealed.n}, https://explorer.solana.com/tx/${v.sealed.tx}?cluster=${v.sealed.cluster}` : 'not sealed');
 } else {
   writeFileSync(KEPT, JSON.stringify({ group: g.id, token: ada.token, card: (await vibed.payment(money.id)).cardId }));
   say('left on, with no page open. Run this again with "check" once the ten minutes are over');

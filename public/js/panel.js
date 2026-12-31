@@ -4,6 +4,7 @@ import { checkBook } from './check.js';
 import { h, svg, timeLeft, toCents, when } from './dom.js';
 import { COLOURS, fob, hole, keySvg } from './keyart.js';
 import { newId } from './seat.js';
+import { deliverSeal } from './seal.js';
 import { MOOD, tell } from './tell.js';
 
 /**
@@ -19,6 +20,7 @@ export function mountPanel(root, { seat, groupId, onState = () => {}, suggest = 
   let secrets = null;
   let secretsFor = null;
   let sheet = null;
+  let sealing = 0;
   const codes = new Map();
 
   const base = `/api/groups/${groupId}`;
@@ -322,6 +324,17 @@ export function mountPanel(root, { seat, groupId, onState = () => {}, suggest = 
     }
   };
 
+  /** Deliver a seal the server has signed. Whoever's page is quickest does it, and if it fails the next lock gets another go. */
+  const seal = async () => {
+    const todo = state.toSeal;
+    if (!todo || sealing >= todo.n) return;
+    sealing = todo.n;
+    await new Promise((go) => setTimeout(go, Math.random() * 2500));
+    if (state.toSeal?.n !== todo.n) return;
+    const post = (path) => (body) => call('POST', base + path, { token: seat.token, body });
+    await deliverSeal(todo, post('/seal'), post('/sealed')).catch(() => {});
+  };
+
   /** The payment as a square code, drawn once and kept, so it doesn't blink while someone scans it. */
   const payCode = (p) => {
     const kept = codes.get(p.id);
@@ -425,6 +438,7 @@ export function mountPanel(root, { seat, groupId, onState = () => {}, suggest = 
       secretsFor = null;
     }
     root.dataset.lock = card?.lock ?? 'none';
+    void seal();
     top.replaceChildren(...[
       h('header', h('h1', state.group.name), h('span.pill', state.mode === 'live' ? 'Real money' : 'Test money')),
       offline ? h('p.warn', 'You’re offline. This may be out of date.') : null,

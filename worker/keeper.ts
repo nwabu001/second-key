@@ -31,6 +31,7 @@ interface Env extends Record<string, unknown> {
 
 export class SecondKey extends DurableObject<Env> {
   #keeper: Keeper;
+  #sealer: Sealer | null;
   #budget: Budget;
   #fetch: (request: Request) => Response | Promise<Response>;
   #booked = Infinity;
@@ -47,9 +48,10 @@ export class SecondKey extends DurableObject<Env> {
       config.mode === 'copy'
         ? new Vibed({ base: 'http://standin/api/v1', key: 'vbd_test_standin', fetch: standin().fetch })
         : new Vibed({ base: config.vibedBase, key: config.vibedKey, lane: config.mode === 'sandbox' ? new Lane() : null });
-    const sealer = config.seal
+    const sealer = config.seal && !config.seal.byVisitor
       ? new Sealer({ store, key: readSealKey(config.seal.secret), rpc: rpcTo(config.seal.rpc), cluster: config.seal.cluster })
       : null;
+    this.#sealer = sealer;
     this.#keeper = new Keeper({ store, vibed, windowMs: config.windowMs, sealer, wake: (at) => this.#book(at), ...(config.mode === 'sandbox' ? { every: CALM } : {}) });
     this.#fetch = makeApp({
       config, store, vibed, keeper: this.#keeper, views: { home, group, practice, lost },
@@ -108,7 +110,7 @@ export class SecondKey extends DurableObject<Env> {
 
   /** Stay awake while calls are out, but not so long that the next alarm is held up. */
   #settle() {
-    return Promise.race([this.#keeper.idle(), new Promise((r) => setTimeout(r, 8000))]);
+    return Promise.race([this.#keeper.idle().then(() => this.#sealer?.idle()), new Promise((r) => setTimeout(r, 8000))]);
   }
 
   override async fetch(request: Request) {

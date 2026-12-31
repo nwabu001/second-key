@@ -50,7 +50,7 @@ It asks for Vibed's **online** cards on purpose. Standard cards need one person'
 - **Every member's key is a Solana key.** It's made in the browser with WebCrypto and can't be read back out where the browser allows that. Nobody installs a wallet.
 - **Every yes is signed** in Solana's off-chain message format, version 1. The words include the item, the shop, the amount and the group, so a signature can't be reused for anything else.
 - **The group pays in** with USDC on Solana, to an address Vibed makes for each payment. With test money a button stands in for it.
-- **The book can be sealed on chain.** Each line's hash covers the line before it. When the card locks, the newest hash goes into a memo. "Check the book" redoes every hash and signature in your browser and compares the seal with what Solana holds.
+- **The book can be sealed on chain.** Each line's hash covers the line before it. When the card locks, that line's hash goes into a memo on Solana's test network. The server signs it and a member's browser delivers it, because free Solana servers turn shared hosts away. A browser can't change it: only the server's own signature is accepted. "Check the book" redoes every hash and signature in your browser and compares the seal with what Solana holds.
 
 ## How it stays honest about the lock
 
@@ -99,7 +99,7 @@ Needs Node 22.18 or newer. There is no build step.
 
 ```sh
 npm ci
-npm run check   # types and 71 tests
+npm run check   # types and 73 tests
 npm run dev     # http://localhost:8080, on the built-in copy of the sandbox
 ```
 

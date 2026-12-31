@@ -16,7 +16,7 @@ export interface Config {
   maxPayCents: number;
   countFrom: number;
   repoUrl: string;
-  seal: { secret: string; rpc: string; cluster: string } | null;
+  seal: { secret: string; rpc: string; cluster: string; byVisitor: boolean } | null;
 }
 
 export function readConfig(env: Record<string, string | undefined>): Config {
@@ -54,6 +54,7 @@ export function readConfig(env: Record<string, string | undefined>): Config {
           secret: env.SEAL_SECRET,
           rpc: env.SEAL_RPC ?? 'https://api.devnet.solana.com',
           cluster: env.SEAL_CLUSTER ?? 'devnet',
+          byVisitor: env.SEAL_BY === 'visitor',
         }
       : null,
   };

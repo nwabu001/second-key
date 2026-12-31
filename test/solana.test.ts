@@ -128,3 +128,33 @@ test('the book is one unbroken chain and every signature in it holds', async () 
     'opened', 'knocked', 'let_in_yes', 'let_in', 'card_made', 'money_in', 'locked', 'asked', 'buy_yes', 'on', 'spent', 'locked',
   ]);
 });
+
+test('a member’s browser can deliver a seal, but only the one we signed', async () => {
+  const { deliverSeal } = await import('../public/js/seal.js');
+  const w = await world({ env: { SEAL_SECRET: sealSecret(), SEAL_BY: 'visitor' } });
+  const { g, ada } = await w.ready();
+  const at = `/api/groups/${g.id}`;
+  const { toSeal } = await w.see(g, ada);
+  assert.ok(toSeal.n > 0);
+  const blockhash = toBase58(new Uint8Array(32).fill(7));
+  const post = (path: string) => async (body: unknown) => (await w.call(ada, 'POST', at + path, body)).body;
+
+  const { tx } = await post('/seal')({ n: toSeal.n, blockhash });
+  assert.equal((await w.call(ada, 'POST', `${at}/sealed`, { n: toSeal.n, blockhash, tx: toBase58(new Uint8Array(64).fill(9)) })).body.error.code, 'not_ours');
+  assert.equal((await w.call(ada, 'POST', `${at}/seal`, { n: toSeal.n + 1, blockhash })).body.done, true);
+  assert.equal((await w.call(ada, 'POST', `${at}/seal`, { n: toSeal.n, blockhash: 'x' })).body.error.code, 'bad_blockhash');
+  assert.equal((await w.call(null, 'POST', `${at}/seal`, { n: toSeal.n, blockhash })).status, 403);
+  assert.equal((await w.see(g, ada)).sealed, null);
+
+  let sent = '';
+  const solana = async (_: string, method: string, params: any[]) =>
+    method === 'getLatestBlockhash' ? { value: { blockhash } }
+    : method === 'sendTransaction' ? ((sent = params[0]), tx)
+    : { value: [{ err: null, confirmationStatus: sent ? 'confirmed' : 'processed' }] };
+  await deliverSeal(toSeal, post('/seal'), post('/sealed'), solana, 1);
+  const { sealed, toSeal: left } = await w.see(g, ada);
+  assert.equal(sealed.tx, tx);
+  assert.equal(left, null);
+  const line = w.store.book(g.id).find((l) => l.n === sealed.n)!;
+  assert.ok(Buffer.from(sent, 'base64').includes(sealText(line.n, line.hash)));
+});

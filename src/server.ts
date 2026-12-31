@@ -17,7 +17,7 @@ const vibed =
   config.mode === 'copy'
     ? new Vibed({ base: 'http://standin/api/v1', key: 'vbd_test_standin', fetch: standin().fetch })
     : new Vibed({ base: config.vibedBase, key: config.vibedKey, lane: config.mode === 'sandbox' ? new Lane() : null });
-const sealer = config.seal
+const sealer = config.seal && !config.seal.byVisitor
   ? new Sealer({ store, key: readSealKey(config.seal.secret), rpc: rpcTo(config.seal.rpc), cluster: config.seal.cluster })
   : null;
 const keeper = new Keeper({ store, vibed, windowMs: config.windowMs, sealer, ...(config.mode === 'sandbox' ? { every: CALM } : {}) });
