@@ -23,6 +23,14 @@ const call = async (who: Person | null, path: string, body?: unknown) => {
   return text.startsWith('{') ? JSON.parse(text) : text;
 };
 
+/** A reused card came with another payment, so find it by the last four digits the group sees. */
+const reused = async (last4: string) => {
+  const headers = { authorization: `Bearer ${process.env.VIBED_API_KEY}` };
+  const { data } = (await (await fetch('https://vibed.cards/api/v1/cards?limit=200', { headers })).json()) as { data: { id: string }[] };
+  for (const { id } of data) if ((await vibed.card(id)).last4 === last4) return id;
+  throw new Error('Vibed has no card with those digits.');
+};
+
 const KEPT = 'qa/shots/left-on.json';
 if (process.argv[3] === 'check') {
   const { group, token, card } = JSON.parse(readFileSync(KEPT, 'utf8'));
@@ -82,6 +90,6 @@ if (process.argv[3] !== 'wait') {
   }
   say(v.sealed ? `sealed on ${v.sealed.cluster}: line ${v.sealed.n}, https://explorer.solana.com/tx/${v.sealed.tx}?cluster=${v.sealed.cluster}` : 'not sealed');
 } else {
-  writeFileSync(KEPT, JSON.stringify({ group: g.id, token: ada.token, card: (await vibed.payment(money.id)).cardId }));
+  writeFileSync(KEPT, JSON.stringify({ group: g.id, token: ada.token, card: (await vibed.payment(money.id)).cardId || (await reused(v.card.last4)) }));
   say('left on, with no page open. Run this again with "check" once the ten minutes are over');
 }
