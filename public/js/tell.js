@@ -34,6 +34,8 @@ const TELL = {
   money_in: (d) => `${d.by} put in ${dollars(d.cents)}, and paid ${dollars(d.paid)} with fees.`,
   money_stuck: (d) => (d.why === 'underpaid' ? `${d.by}’s payment was too small, so it didn’t reach the card.` : `${d.by}’s payment arrived but the card wasn’t loaded.`),
   card_made: (d) => `Vibed made the group’s virtual card with ${d.by}’s payment.`,
+  card_reused: () => 'Vibed’s sandbox has no room for new test cards, so this group got an old practice group’s card, emptied first.',
+  card_lent: () => 'This practice group was left alone, so its test card went to another group. Put money in to get a new one.',
   second_card: (d) => `An old payment link was paid, so a second card holds ${d.by}’s ${dollars(d.cents)}. It’s locked. Tell whoever runs this site.`,
   found_open: () => 'The card was switched on from outside this app, so it’s being locked again.',
 };

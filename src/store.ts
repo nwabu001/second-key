@@ -74,7 +74,8 @@ export class Store {
       if (after === before && notes.length === 0) return found.group;
       this.#db.run('UPDATE groups SET rev = rev + 1, doc = ?, touched = ? WHERE id = ?', after, now, id);
       for (const card of [found.group.card?.id, ...found.group.strayCards]) {
-        if (card) this.#db.run('INSERT OR IGNORE INTO cards VALUES (?, ?)', card, id);
+        // A test card can move to another group, so the last one to have it counts.
+        if (card) this.#db.run('INSERT OR REPLACE INTO cards VALUES (?, ?)', card, id);
       }
       for (const p of found.group.payments) this.#db.run('INSERT OR IGNORE INTO payments VALUES (?, ?)', p.id, id);
       this.#write(id, notes, now);
@@ -164,6 +165,13 @@ export class Store {
 
   all(): Group[] {
     return (this.#db.all('SELECT doc FROM groups') as { doc: string }[]).map((r) => JSON.parse(r.doc) as Group);
+  }
+
+  /** Practice groups nothing has happened in since `before`, the longest left first. */
+  leftPractice(before: number): Group[] {
+    return (this.#db.all('SELECT doc FROM groups WHERE touched < ? ORDER BY touched', before) as { doc: string }[])
+      .map((r) => JSON.parse(r.doc) as Group)
+      .filter((g) => g.practice);
   }
 
   ids(touchedSince = 0): string[] {

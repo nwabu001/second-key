@@ -270,7 +270,24 @@ export class Vibed {
       return { approved };
     });
   }
+
+  /**
+   * Spend everything left on a test card and lock it again, so another group can
+   * have it. Returns what has happened on it so far.
+   */
+  async pretendToEmpty(cardId: string, now: number): Promise<string[]> {
+    try {
+      const { cents } = await this.setLock(cardId, 'open');
+      if (cents) await this.pretendToShop(cardId, 'Emptied', cents);
+    } finally {
+      await this.setLock(cardId, 'frozen');
+    }
+    return (await this.transactions(cardId, now)).map((t) => t.id);
+  }
 }
+
+/** Vibed's sandbox holds 50 cards for an account, and its API can't close one. */
+export const isFull = (error: unknown) => error instanceof VibedError && /up to \d+ open cards/i.test(error.message);
 
 /** Reading back something that isn't there means it's gone. Any other trouble is real. */
 const gone = (error: unknown) => {

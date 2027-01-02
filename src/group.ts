@@ -78,6 +78,8 @@ export interface Payment {
   expiresAt: number;
   state: 'waiting' | 'paid' | 'done' | 'failed' | 'expired' | 'underpaid' | 'dropped';
   error?: string;
+  /** Set when the card came from an old practice group: what had already happened on it. */
+  seenBefore?: string[];
 }
 
 export interface Card {
@@ -532,6 +534,16 @@ export function replacePayment(g: Group, id: string, made: Omit<Payment, 'by' | 
   if (p && p.state !== 'done') Object.assign(p, made);
 }
 
+/** Can this practice group's test card go to another group? Only when nothing is going on with it. */
+export const canLend = (g: Group, now: number): boolean =>
+  g.practice && g.card?.lock === 'locked' && !current(g, now) && !g.payments.some((p) => p.state === 'waiting' || p.state === 'paid');
+
+/** The practice group gives its test card up. */
+export function lend(g: Group): Note[] {
+  g.card = null;
+  return [{ kind: 'card_lent', data: {} }];
+}
+
 export function sawPayment(g: Group, id: string, seen: { state: Payment['state']; cardId: string; error: string }, now: number): Note[] {
   const p = g.payments.find((x) => x.id === id);
   if (!p || p.state === 'done' || p.state === 'failed') return [];
@@ -547,8 +559,8 @@ export function sawPayment(g: Group, id: string, seen: { state: Payment['state']
   const notes: Note[] = [{ kind: 'money_in', data: { by: p.byName, cents: p.cents, paid: p.payCents } }];
   if (p.purpose === 'card') {
     if (!g.card) {
-      g.card = { id: seen.cardId, last4: '', cents: p.cents, lock: 'locking', confirmedAt: 0, seen: [] };
-      notes.unshift({ kind: 'card_made', data: { by: p.byName } });
+      g.card = { id: seen.cardId, last4: '', cents: p.cents, lock: 'locking', confirmedAt: 0, seen: p.seenBefore ?? [] };
+      notes.unshift({ kind: p.seenBefore ? 'card_reused' : 'card_made', data: { by: p.byName } });
     } else if (seen.cardId && seen.cardId !== g.card.id) {
       // An old first payment was paid after another one had opened the card.
       g.strayCards.push(seen.cardId);

@@ -4,7 +4,7 @@ import qrcode from 'qrcode-generator';
 import { clean, words } from '../public/shared/words.js';
 import type { Config } from './config.ts';
 import {
-  addPayment, answer, ask, askToJoin, askToRemove, canPay, current, dropPayment, LIMITS, lockNow, member, open, Refusal, replacePayment, request, start, withdraw,
+  addPayment, answer, ask, askToJoin, askToRemove, canLend, canPay, current, dropPayment, LIMITS, lend, lockNow, member, open, Refusal, replacePayment, request, start, withdraw,
   type Group, type Note, type Signed,
 } from './group.ts';
 import type { Keeper } from './keeper.ts';
@@ -13,7 +13,7 @@ import { Limit } from './limits.ts';
 import { readSealKey, signSeal } from './seal.ts';
 import type { Store } from './store.ts';
 import { callsOf, forGroup } from './trace.ts';
-import { VibedError, type Vibed } from './vibed/client.ts';
+import { isFull, VibedError, type NewPayment, type Vibed } from './vibed/client.ts';
 import { doorView, groupView } from './view.ts';
 
 export interface Parts {
@@ -38,11 +38,14 @@ type Body = Record<string, unknown>;
 const HOUR = 3600_000;
 // Someone whose page asked for news this recently is looking at it.
 const HERE = 40_000;
+// A practice group nothing has happened in for this long can lose its test card to another group.
+const LEFT_ALONE = 15 * 60_000;
 
 export function makeApp({ config, store, vibed, keeper, clock = Date.now, holdMs = 20_000, views, files, ipHeader, mayOpen = () => true }: Parts) {
   const app = new Hono();
   const here = new Map<string, number>();
   const paying = new Set<string>();
+  const lending = new Set<string>();
   const limits = {
     acts: new Limit(240, 60_000),
     groups: new Limit(12, HOUR),
@@ -335,19 +338,49 @@ export function makeApp({ config, store, vibed, keeper, clock = Date.now, holdMs
 
   // ---- pretending, with test money ----
 
+  /**
+   * Vibed's sandbox is full, so give this group the card of a practice group
+   * that was left alone. Cards of real groups are never touched. The old group
+   * keeps its card until the new money is on it, so a failure loses nothing.
+   */
+  const reuseCard = async (id: string, paymentId: string, ask: NewPayment) => {
+    const now = clock();
+    const watching = (g: Group) => g.members.some((m) => now - (here.get(`${g.id} ${m.key}`) ?? -Infinity) < HERE);
+    const free = store.leftPractice(now - LEFT_ALONE).filter((g) => g.id !== id && !lending.has(g.id) && canLend(g, now) && !watching(g));
+    // The name is printed on the card, so take one that fits if there is one.
+    const from = free.find((g) => g.name === ask.label) ?? free[0];
+    if (!from) throw new Refusal('Many people are trying this right now, and Vibed’s sandbox has no test cards left. Try again in a few minutes.', 'sandbox_full');
+    const cardId = from.card!.id;
+    lending.add(from.id);
+    try {
+      const seenBefore = await vibed.pretendToEmpty(cardId, clock());
+      const made = await vibed.pay({ ...ask, purpose: 'topup', cardId }, clock());
+      await vibed.pretendToPay(made.id);
+      change(from.id, lend);
+      change(id, (x) => replacePayment(x, paymentId, { ...made, purpose: 'card', seenBefore }));
+    } catch (error) {
+      void keeper.tend(from.id, true);
+      throw error;
+    } finally {
+      lending.delete(from.id);
+    }
+  };
+
   app.post('/api/groups/:id/money/:payment/pretend', async (c) => {
     testOnly();
     const { id, g } = insider(c);
     const p = g.payments.find((x) => x.id === c.req.param('payment') && x.state === 'waiting');
     if (!p) throw new Refusal('That payment has already moved on.', 'settled');
+    const wanted: NewPayment = { purpose: p.purpose, cents: p.cents, groupId: id, label: g.name, ...(g.card ? { cardId: g.card.id } : {}) };
     await forGroup(id, async () => {
       for (let left = 3, at = p.id; ; left--) {
         try {
           return await vibed.pretendToPay(at);
         } catch (error) {
+          if (isFull(error)) return reuseCard(id, at, wanted);
           if (!(error instanceof VibedError) || error.code !== 'PAYMENT_NOT_FOUND' || !left) throw error;
           // Vibed's sandbox can lose a payment it has just made. It's test money, so make it again.
-          const again = await vibed.pay({ purpose: p.purpose, cents: p.cents, groupId: id, label: g.name, ...(g.card ? { cardId: g.card.id } : {}) }, clock());
+          const again = await vibed.pay(wanted, clock());
           change(id, (x) => replacePayment(x, at, again));
           at = again.id;
         }

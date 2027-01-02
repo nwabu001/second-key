@@ -44,6 +44,8 @@ export interface Standin {
   /** Tests set this to make the next calls to matching paths fail. */
   trouble: { path: RegExp; status: number; code: string; times: number; quiet?: boolean }[];
   calls: string[];
+  /** How many cards fit. The real sandbox holds 50. */
+  room: number;
 }
 
 export function standin(clock: () => number = Date.now): Standin {
@@ -53,6 +55,7 @@ export function standin(clock: () => number = Date.now): Standin {
   const codes: Standin['codes'] = [];
   const trouble: Standin['trouble'] = [];
   const calls: string[] = [];
+  const bank: Standin = { cards, payments, codes, trouble, calls, room: 50, fetch: async (url, init) => app.request(url, init) };
   const now = () => new Date(clock()).toISOString();
   const app = new Hono().basePath('/api/v1');
 
@@ -125,6 +128,7 @@ export function standin(clock: () => number = Date.now): Standin {
     if (!p) return c.json(missing('PAYMENT_NOT_FOUND'), 404);
     if (p.status === 'waiting') {
       if (p.purpose === 'card') {
+        if (cards.size >= bank.room) return c.json({ error: { code: 'BAD_REQUEST', message: `The sandbox holds up to ${bank.room} open cards. Close some or reset.` } }, 400);
         const card: FakeCard = {
           id: `card_test_online_${id()}`, client_ref: p.client_ref, name: p.name, balance: p.amount_usd, frozen: false,
           last4: String(1000 + (randomBytes(2).readUInt16BE() % 9000)), created_at: now(), transactions: [],
@@ -187,5 +191,5 @@ export function standin(clock: () => number = Date.now): Standin {
 
   app.notFound((c) => c.json(missing('NOT_FOUND'), 404));
 
-  return { cards, payments, codes, trouble, calls, fetch: async (url, init) => app.request(url, init) };
+  return bank;
 }
